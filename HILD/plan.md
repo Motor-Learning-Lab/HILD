@@ -27,7 +27,7 @@ The living plan records goals, current state and next steps. History is in Git a
 - **Scope [#20](https://github.com/Motor-Learning-Lab/HILD/issues/20) (understanding map):** the six concept pages that described the old `process.md` are revised against the spine and topic files (wiki `714c482`; see the [Status board](https://github.com/Motor-Learning-Lab/HILD/wiki/Status-board)). Three are `draft` and three `needs-review`, all awaiting the researcher's reading. Code and skill pages are next.
 - **Approved on 2026-11-29, not started:** scope [#42](https://github.com/Motor-Learning-Lab/HILD/issues/42) (recording-only plan and journal updates need no approval, and prospective plan changes are judged by their size), which starts after #18 is complete; and scope [#16](https://github.com/Motor-Learning-Lab/HILD/issues/16) (branch agreements), which must first be checked against the current process.
 - **Proposals approved on 2026-11-29, scopes not yet written:** [#15](https://github.com/Motor-Learning-Lab/HILD/issues/15) (a document stands alone) and [#17](https://github.com/Motor-Learning-Lab/HILD/issues/17) (agent permissions).
-- **Awaiting the researcher:** proposed scope [#45](https://github.com/Motor-Learning-Lab/HILD/issues/45) (finish an installation with the agent aligned), which is not approved, and draft [PR #46](https://github.com/Motor-Learning-Lab/HILD/pull/46) (`.gitignore`).
+- **Awaiting the researcher:** proposed scope [#45](https://github.com/Motor-Learning-Lab/HILD/issues/45) (finish an installation with the agent aligned), which is not approved, and [PR #46](https://github.com/Motor-Learning-Lab/HILD/pull/46) (`.gitignore`).
 - Decision [0004](decisions/0004-selectable-agent-integrations.md) still says `Proposed`.
 
 ## Next steps
