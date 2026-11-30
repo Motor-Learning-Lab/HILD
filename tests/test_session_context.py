@@ -1,5 +1,6 @@
 """Regression checks for the HILD startup context shell collector."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[1] / "HILD/scripts/session_context.sh"
+COPILOT_HOOKS = Path(__file__).parents[1] / "HILD/templates/copilot-hooks.json"
 
 
 def git(repo, *args):
@@ -87,3 +89,35 @@ def test_startup_does_not_pull_remote_wiki_changes(tmp_path):
     assert git(wiki, "rev-parse", "HEAD") == original_head
     assert (wiki / "Home.md").read_text(encoding="utf-8") == "Version one\n"
     assert "remote changes were not fetched" in result.stdout
+
+
+@pytest.mark.skipif(
+    shutil.which("bash") is None or shutil.which("python3") is None,
+    reason="bash or python3 unavailable",
+)
+def test_copilot_hook_sends_orientation_as_json(tmp_path):
+    """Copilot reads only additionalContext, and ignores output that is not JSON."""
+    repo = tmp_path / "project"
+    (repo / "HILD/scripts").mkdir(parents=True)
+    git(repo, "init", "-q")
+    shutil.copy(SCRIPT, repo / "HILD/scripts/session_context.sh")
+    plan = '# Plan\n\nA "quoted" goal, a back\\slash,\ta tab and café — μ.\n'
+    (repo / "HILD/plan.md").write_text(plan, encoding="utf-8")
+
+    stub_dir = tmp_path / "tools"
+    stub_dir.mkdir()
+    gh = stub_dir / "gh"
+    gh.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    gh.chmod(0o755)
+    env = dict(os.environ, PATH=str(stub_dir) + os.pathsep + os.environ["PATH"])
+
+    (hook,) = json.loads(COPILOT_HOOKS.read_text(encoding="utf-8"))["hooks"]["sessionStart"]
+    result = subprocess.run(
+        ["bash", "-c", hook["bash"]],
+        cwd=repo / hook["cwd"], env=env, capture_output=True, timeout=hook["timeoutSec"],
+    )
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert list(output) == ["additionalContext"]
+    assert "=== Session orientation data" in output["additionalContext"]
+    assert plan in output["additionalContext"]
