@@ -38,7 +38,7 @@ The living plan records goals, current state and next steps. History is in Git a
 The researcher approved this order on 2026-11-30. It replaces the earlier order.
 
 1. **Scope [#48](https://github.com/Motor-Learning-Lab/HILD/issues/48):** the researcher reviews [PR #55](https://github.com/Motor-Learning-Lab/HILD/pull/55), which also corrects decision 0014's status line.
-2. **[#18](https://github.com/Motor-Learning-Lab/HILD/issues/18)'s template cleanup,** in its own PR. #18 is then checked against its *Done when* list. The topic files are reworded only when other work changes them.
+2. **[#18](https://github.com/Motor-Learning-Lab/HILD/issues/18)'s template cleanup:** the researcher reviews [PR #56](https://github.com/Motor-Learning-Lab/HILD/pull/56), which is ready for review. Either PR #55 or PR #56 can be merged first. #18 is then checked against its *Done when* list. The topic files are reworded only when other work changes them.
 3. **Scope [#53](https://github.com/Motor-Learning-Lab/HILD/issues/53):** scripted agent tests.
 4. **Scope [#16](https://github.com/Motor-Learning-Lab/HILD/issues/16),** as amended. Its first step is a check against the current process.
 5. **Scope [#49](https://github.com/Motor-Learning-Lab/HILD/issues/49):** PR A (coverage), then PR B (permissions). PR A needs answers to the [two questions](https://github.com/Motor-Learning-Lab/HILD/issues/49#issuecomment-7278125435) first.
