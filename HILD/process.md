@@ -162,6 +162,8 @@ researcher's understanding, not a request for an OK.
   anything is built on it.
 - **"I don't get it" is always a good answer.** It means the explanation or
   the code needs work, never that the researcher failed.
+- **Never assume the researcher remembers an earlier decision,** even one
+  they made. Give them the background they need.
 - **Every reference is a real link.** Link important claims, decisions,
   results, code and explanations to the material they rely on, so a future
   researcher or agent can follow and evaluate the reasoning. Every claim

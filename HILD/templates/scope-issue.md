@@ -5,6 +5,12 @@
 What result this work must achieve for the researcher, and which goal in the
 plan it serves. Describe the process objective, not merely the tools to use.
 
+## What this rests on
+
+How the earlier decisions, specifications and concepts behind this work fit
+together, with links, the status of each linked wiki page, and anything
+missing. See HILD/process/review.md, *Presentations*.
+
 ## In scope
 
 How the work will be carried out using this project's agreed tools and records;

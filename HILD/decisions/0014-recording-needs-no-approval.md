@@ -1,6 +1,6 @@
 # 0014 — Recording needs no approval; changing the plan is a decision
 
-**Date:** 2026-11-30 · **Status:** Proposed. It is accepted when the researcher merges the PR that adds it.
+**Date:** 2026-11-30 · **Status:** Accepted (the researcher merged [PR #52](https://github.com/Motor-Learning-Lab/HILD/pull/52) on 2026-11-30; status corrected in [PR #PRNUM](https://github.com/Motor-Learning-Lab/HILD/pull/PRNUM))
 
 **Relationship to earlier decisions:** None of them changes. [Decision 0002](0002-squash-only-merges.md) says how branches are merged, and [decision 0013](0013-narrow-spine-by-unprompted-need.md) decides what goes in `process.md` and recorded the gap that this decision fills. Decision records still reach `main` only through a reviewed PR.
 

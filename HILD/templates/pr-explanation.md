@@ -6,6 +6,11 @@ Part of #<scope issue>
 What human/research objective does this change serve, and why now? State the
 purpose independently of the particular file, tool or GitHub operation.
 
+## What this rests on
+
+A link to this section of the scope issue, then any other background this
+change relies on. See HILD/process/review.md, *Presentations*.
+
 ## What you should understand after reading this
 
 Name two or three things the human reviewer should be able to explain afterward.

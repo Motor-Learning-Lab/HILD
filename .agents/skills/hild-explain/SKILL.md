@@ -24,8 +24,9 @@ Branches, scope links and review threads follow [the Git topic](../../../HILD/pr
    PR's real base (`git diff <base>...HEAD`; a stacked PR may not target
    `main`). Explain what exists now, not what was first intended. Follow
    the template in the order a reader needs, not file order, and leave out
-   sections with nothing to say. If the change cannot be explained in one
-   sitting, propose a split and stop.
+   sections with nothing to say. Fill in *What this rests on* from the scope
+   issue and the records, not from memory. If the change cannot be
+   explained in one sitting, propose a split and stop.
 4. **Show provisional work.** If independent work deferred any approvals,
    list each one and the work that depends on it, as the process's
    [*Independent work*](../../../HILD/process.md#independent-work) requires.
