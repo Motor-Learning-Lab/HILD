@@ -78,9 +78,10 @@ scope issue ─► branch + draft PR ─► work in small commits ─► explana
 **Approving a scope authorizes the work; it does not accept its result.**
 Accepting the result is a separate decision, made at review.
 
-Small fixes and state updates may be committed directly to `main` only when
-the researcher explicitly requests or authorizes that route. Decision records
-never are.
+Journal entries and plan updates are committed as
+[§5](#5-state-in-files) says. Small fixes may be committed directly to
+`main` only when the researcher explicitly requests or authorizes that route.
+Decision records never are.
 
 ## 3. The researcher's authority
 
@@ -196,6 +197,14 @@ What each record is:
   decision modifies, overrules or replaces it, and the earlier one remains
   historical evidence. The current rule is always stated in this process, so
   no one has to reconcile old decisions to know it.
+
+**Recording what happened is memory, not a decision.** At each milestone, even
+while a PR is open, the agent commits journal entries and plan updates that
+only record work done directly to `main`. The agent needs no approval for
+this, and reports it to the researcher. **Changing what we intend to do is a
+decision,** handled in proportion to its size. That is a judgment, not a
+fixed route: small changes are made and reported, while new intended work
+needs a scope.
 
 **Before deciding or changing anything in an area, read the titles of its
 decision records** and the successor notices at their tops.

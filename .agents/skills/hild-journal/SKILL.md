@@ -26,9 +26,9 @@ Use the host's recorded locations if they are not HILD's defaults.
    through a reviewed PR; link it, or say it is still a draft. Note smaller
    choices in the journal itself.
 4. **Update the plan** so its goals, state and next steps are current.
-5. **Commit and push** the milestone, on the branch you are working on or
-   on `main` where the process allows it
-   ([§2](../../../HILD/process.md#2-the-life-of-a-piece-of-work)).
+5. **Commit and push** the milestone where
+   [*Where updates are committed*](../../../HILD/process/plan-and-journal.md#where-updates-are-committed)
+   says, and report it to the researcher.
 
 Do not invent outcomes, backdate events you have not verified, or write
 separate report files that duplicate the plan and journal.
