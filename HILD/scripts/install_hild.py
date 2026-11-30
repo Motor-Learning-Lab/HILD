@@ -382,6 +382,13 @@ def main(argv=None):
                 "or second --apply was performed.",
                 file=sys.stderr,
             )
+        else:
+            print(
+                "HILD is installed, but this chat is not yet ready for work under HILD.\n"
+                "Agent: complete the remaining steps in first-install.md. Then tell the "
+                "researcher this and let them choose: continue as is, read AGENTS.md and "
+                "HILD/process.md in this chat, or start a new chat."
+            )
         return result
     except (InstallationError, json.JSONDecodeError) as error:
         print("HILD:", error, file=sys.stderr)
