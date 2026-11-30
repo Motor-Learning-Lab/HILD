@@ -1,0 +1,5 @@
+# HILD's separate GitHub wiki checkout
+/wiki/
+
+# Python bytecode
+__pycache__/
