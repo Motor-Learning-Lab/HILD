@@ -2,12 +2,12 @@
 
 **Date:** YYYY-MM-DD · **Status:** Proposed | Accepted (with current applicability noted below)
 
-<!-- Place this notice immediately after the title in an older decision
-when a later decision affects it; never append it at the bottom.
+<!-- Notice for an older decision that a later one affects. It goes
+immediately after the title (HILD/process/decision-records.md).
 Before successor acceptance: "Proposed modification (not yet operative):
 [Decision NNNN](NNNN-name.md) ...".
 After acceptance: "Partially/fully superseded by [Decision NNNN](...)
-...". Preserve all original historical reasoning below the notice. -->
+...". -->
 
 **Relationship to earlier decisions:** None | Modifies | Overrules specific provisions | Replaces
 (link each affected decision and explain precisely what remains operative).
