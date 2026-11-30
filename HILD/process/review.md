@@ -49,6 +49,17 @@ in [§3](../process.md#3-the-researchers-authority).
    sitting, one method* in [§4](../process.md#4-talking-with-the-researcher))
    and listed as relevant. The other proposed pages are written once the researcher
    agrees to them; code pages after the merge, because they record a `main` commit.
+9. **What this rests on.** Every proposal (such as a scope issue) and PR explanation has
+   a section with this name, unless there is nothing to put in it. It briefly explains
+   how the earlier decisions, specifications and concepts behind the work fit together.
+   It links to where each one was decided, specified and explained, where those exist,
+   and gives the status of each linked wiki page. A list of links without the
+   explanation is not enough.
+   - **If something that matters is missing, say so.** If it is the record of a
+     consequential decision, propose one.
+   - **A PR links to its scope issue's section** and adds only what the change itself
+     relies on.
+   - **Keep the section in proportion to the work.** A few sentences are often enough.
 
 ## Asking for review
 

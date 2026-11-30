@@ -14,8 +14,10 @@ each finding against the rule it links to.
 1. **Check the understanding map.** If one is configured, pull it with
    `--ff-only` and run `HILD/scripts/wiki_status.py` if it is installed.
    Note stale pages, pages linked but not written, and open
-   understanding-debt issues. If the tooling is missing, say the check did
-   not run.
+   understanding-debt issues. Also compare the *Proposed pages* in merged
+   PRs with the map, and note pages that nobody wrote, unless the researcher
+   declined them. If the tooling is missing, or you cannot read the PRs, say
+   which check did not run.
 2. **Review the repository.** Read the tracked files (`git ls-files`), the
    plan, decisions, code, tests, relevant wiki pages and open PRs. Look for:
    - obsolete, unused or confusingly named files, and missing test evidence;
@@ -28,6 +30,8 @@ each finding against the rule it links to.
      ([*Independent work*](../../../HILD/process.md#independent-work));
    - an older decision changed by a later one without a notice at its top
      ([decision-records topic](../../../HILD/process/decision-records.md));
+   - scope issues, PRs and other documents that rely on a decision without
+     linking to it ([review topic](../../../HILD/process/review.md#presentations));
    - claims that conflict, and changes still awaiting review.
 
    Keep concrete conventions; do not propose replacing them with vague goals.

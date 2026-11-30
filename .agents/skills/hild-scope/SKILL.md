@@ -31,7 +31,10 @@ creating the issue, or another GitHub step, fails for lack of access.
 3. **Ask to record it.** When the researcher agrees with the completed
    scope, ask permission to create the proposed issue. A "yes" to
    discussing a scope is not that permission.
-4. **Create the issue,** labelled `scope`, following the template. If you
+4. **Create the issue,** labelled `scope`, following the template. Fill in
+   *What this rests on* from the records, not from memory, as
+   [the review topic](../../../HILD/process/review.md#presentations) says.
+   Open the records that the work depends on if you have not read them. If you
    cannot create it, show the draft, explain what blocks creation, and work
    on the blocker with the researcher. Do not start work from the draft.
 5. **Stop and ask for review.** Give the issue's link, say in two or three
