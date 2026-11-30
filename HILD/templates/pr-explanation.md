@@ -62,17 +62,16 @@ only proposed.
 ## Deferred human decisions
 Link each missing permission or scope decision, what was done provisionally,
 and dependent changes that cannot yet be accepted. Successful tests do not
-accept unapproved choices.
+accept unapproved choices. See HILD/process.md, *Independent work*.
 -->
 
 ## Review track and acceptance
 
-Proposed depth: trivial | read | full | fast. Explain why. Every track
-requires human acceptance; a particular PR approval comment is optional,
-and only the researcher merges.
+Proposed depth: trivial | read | full | fast. Explain why. See
+HILD/process/review.md, *Asking for review*.
 
-<!-- After a review round, rewrite everything above to match the latest code,
-then append this section, newest review round last: -->
+<!-- After each review round, add this section at the end, newest round last
+(HILD/process/review.md, *Presentations*): -->
 
 <!-- ## Changes after review — YYYY-MM-DD HH:MM
 What changed in response to which comment, with a link to the commit. -->

@@ -25,6 +25,6 @@ directly here.
 **Permission points:** When working independently: the ordinary checkpoint
 that was passed, the agent's choice, the proposed scope/decision still
 awaiting approval, links to affected commits/PRs, and the later work
-that depends on it. Mark that work provisional until human review.
+that depends on it. See HILD/process.md, *Independent work*.
 
 Don't write empty sections merely to match the template. -->
