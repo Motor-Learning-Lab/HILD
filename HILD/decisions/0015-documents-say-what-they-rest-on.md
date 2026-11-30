@@ -1,6 +1,6 @@
 # 0015 — Proposals and PR explanations say what they rest on
 
-**Date:** 2026-11-30 · **Status:** Accepted on the researcher's merge of [PR #PRNUM](https://github.com/Motor-Learning-Lab/HILD/pull/PRNUM)
+**Date:** 2026-11-30 · **Status:** Accepted on the researcher's merge of [PR #55](https://github.com/Motor-Learning-Lab/HILD/pull/55)
 
 **Relationship to earlier decisions:** None of them changes. [Decision 0013](0013-narrow-spine-by-unprompted-need.md) determines where each part of this rule goes.
 
@@ -23,4 +23,4 @@
 - `hild-digest` looks for documents that rely on a decision without linking to it, and for wiki pages that merged PRs proposed but nobody wrote.
 - Scope issues and PRs may be longer. Existing ones are not rewritten.
 
-**Validation:** the evidence for this rule comes from one project, and whether the section is worth its length over time is not known. PR #PRNUM reports what was checked and what was not. One agent run cannot show that the behavior is reliable. If researchers still cannot follow a document, or find the sections too long, the rule should be reviewed.
+**Validation:** the evidence for this rule comes from one project, and whether the section is worth its length over time is not known. PR #55 reports what was checked and what was not. One agent run cannot show that the behavior is reliable. If researchers still cannot follow a document, or find the sections too long, the rule should be reviewed.
