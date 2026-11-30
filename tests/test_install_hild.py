@@ -378,3 +378,37 @@ def test_fresh_checkout_has_claude_import_and_no_skills_link(repositories):
     assert not (cloned / ".claude/skills").exists()
     assert (cloned / ".agents/skills/hild-scope/SKILL.md").is_file()
     assert install(source, cloned, "--verify").returncode == 0
+
+
+NOT_READY = "this chat is not yet ready for work under HILD"
+
+
+def test_successful_apply_reports_not_ready_and_names_the_choices(repositories):
+    source, target = repositories
+    preview = install(source, target)
+    assert NOT_READY not in preview.stdout
+
+    installed = install(source, target, "--apply")
+    assert installed.returncode == 0, installed.stderr
+    passed, _, message = installed.stdout.partition("PASS:")
+    assert NOT_READY not in passed
+    assert NOT_READY in message
+    for choice in ("continue as is", "read AGENTS.md and HILD/process.md", "start a new chat"):
+        assert choice in message
+
+    verified = install(source, target, "--verify")
+    assert verified.returncode == 0, verified.stderr
+    assert NOT_READY not in verified.stdout
+
+
+def test_failed_verification_after_apply_shows_only_the_warning(repositories):
+    source, target = repositories
+    process = source / "HILD/process.md"
+    process.write_text(process.read_text() + "\n[Broken](missing-topic.md)\n")
+    git(source, "add", "-A")
+    git(source, "commit", "-qm", "Add a broken link")
+
+    installed = install(source, target, "--apply")
+    assert installed.returncode == 1
+    assert "INSTALLATION NEEDS ATTENTION" in installed.stderr
+    assert NOT_READY not in installed.stdout + installed.stderr

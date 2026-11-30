@@ -39,3 +39,10 @@ Orientation happens by default when a session opens (process,
 where the agent supports one; otherwise a standing instruction in the
 host's agent instructions does. The hook is a convenience, not a
 precondition.
+
+## When an installation ends
+
+Finishing an installation does not make the chat that did it ready for work
+under HILD: that chat started before the project's HILD instructions were
+installed. The agent says so, and the researcher chooses how to continue. The
+agent does not make that choice for them or begin other work first.

@@ -1,5 +1,9 @@
 # First installation in a new repository
 
+**Contents:** prepare (steps 1–3) · preview and apply (4–5) · commit and
+verify (6–7) · merge settings (8) · report and offer the choice (9) ·
+what this must never do (end).
+
 **Read this when** the researcher has approved an installation scope issue for
 a new, clean repository, after the read-only `hild-integrate` assessment. If
 the approval is not recorded on the issue, return to
@@ -89,10 +93,35 @@ not reconcile an existing installation or wiki.
    4. Without admin access, say so, and tell the researcher to choose
       **Squash and merge** and paste the PR description as the commit
       message.
-9. **Point to the next step.** The installed `HILD/README.md` has a starter
-   prompt that asks the agent to use `hild-scope`. Onboarding is the
-   suggested first scope but not mandatory, and it needs its own approved
-   scope and PR.
+9. **Report, offer the choice, and stop**
+   ([*When an installation ends*](../../../HILD/process/installation.md#when-an-installation-ends)).
+   Do this after your last installation step and before any other work, even
+   if the researcher still has to review or merge the PR.
+   1. **Report** what was installed and verified, and what is still open.
+      Then say plainly that **this chat is not yet ready for work under
+      HILD**, and why.
+   2. **Offer these three choices,** and say what each one means. Recommend
+      the new chat:
+      - **Continue as is.** You do not read the guidance first, so the
+        researcher should not expect your work to follow HILD reliably. This
+        approves no work, scope or PR, and lifts none of HILD's stopping
+        points.
+      - **Read the guidance in this chat.** Before any other work, you read
+        the target repository's `AGENTS.md` and `HILD/process.md`. You then
+        follow them, including what the process map says to read before each
+        activity. Startup files and hooks may still be inactive in this chat.
+      - **Start a new chat** (recommended). The researcher opens it in the
+        target repository, on a checkout that has the installed files. Until
+        the installation PR is merged, that is its branch. The new chat is
+        set up to load the instructions and orient the researcher
+        automatically. If no orientation appears, they can ask for
+        `hild-orient` and report the problem.
+   3. **Mention what can come next:** the installed `HILD/README.md` has a
+      starter prompt that asks the agent to use `hild-scope`. Onboarding is
+      the suggested first scope but not mandatory, and it needs its own
+      approved scope and PR.
+   4. **Stop** until the researcher chooses. Read the installed guidance only
+      if they choose that, and do not orient them as part of this step.
 
 **Never run `--apply` to upgrade an installed or locally modified HILD, and
 never silently modify a pre-existing wiki.** A partially configured

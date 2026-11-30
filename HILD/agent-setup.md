@@ -60,12 +60,17 @@ function**; the hook only reduces the work of gathering facts.
 1. Check the selected platform configuration exists, parses, and points to
    the intended shared skills/scripts; unselected configurations should not
    be installed by HILD.
-2. In a fresh session with the selected agent, ask it to identify HILD,
-   load `hild-scope` and `hild-orient`, and report what actually ran.
-3. Observe whether an actual startup hook fired and whether the agent used
+2. **In the chat that did the installation,** check that the agent reports
+   that the chat is not yet ready for work under HILD, offers the three
+   choices and stops. Do not use this chat to check what happens at startup.
+3. **In a fresh session** with the selected agent, check that it loads the
+   guidance and orients you. Ask it to identify HILD, load `hild-scope` and
+   `hild-orient`, and report what actually ran. Also ask what it would read
+   before opening a draft PR.
+4. Observe whether an actual startup hook fired and whether the agent used
    its information. Record separately: **installed**, **discovered**,
    **executed**, and **used by the agent**.
-4. Report skipped or unsupported behavior honestly. Do not count source
+5. Report skipped or unsupported behavior honestly. Do not count source
    documentation or mechanically valid JSON as a successful agent session.
 
 ## References
