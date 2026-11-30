@@ -4,7 +4,7 @@
     "sessionStart": [
       {
         "type": "command",
-        "bash": "bash HILD/scripts/session_context.sh",
+        "bash": "bash HILD/scripts/session_context.sh | python3 -c 'import json, sys; print(json.dumps({\"additionalContext\": sys.stdin.buffer.read().decode(\"utf-8\", \"replace\")}))'",
         "cwd": ".",
         "timeoutSec": 40
       }

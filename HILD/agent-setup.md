@@ -45,11 +45,14 @@ tells the agent how to present this information to the researcher.
   The provided template must be **merged carefully** with existing settings,
   never overwrite them.
 - **Copilot:** Repository hooks use `.github/hooks/*.json`; a
-  `sessionStart` command can run the collector. GitHub's documentation says
-  that hook stdout may be ignored by the Copilot CLI, so running this hook
-  **does not guarantee** that the agent receives an orientation. Use the
-  `hild-orient` skill or startup prompt as the reliable fallback.
-  The template is for Unix shells; native Windows operation is untested.
+  `sessionStart` command can run the collector.
+  [GitHub's documentation](https://docs.github.com/en/copilot/reference/hooks-configuration)
+  says that Copilot uses only the `additionalContext` field of the hook's
+  JSON output and ignores output that is not JSON. The template therefore
+  uses `python3` to send the collector's text in that field. A test checks
+  that output, but the hook has not been run in Copilot. If no orientation
+  appears, ask for `hild-orient`. The template is for Unix shells; native
+  Windows operation is untested.
 
 If an agent has no working hook, open a chat with repository access and
 explicitly request `hild-orient`. **No HILD procedure requires a hook to
