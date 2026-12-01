@@ -50,4 +50,3 @@ creating the issue, or another GitHub step, fails for lack of access.
 Under an **explicit independent-work mandate**, steps 5 and 6 may be
 deferred; record the mandate and each deferral as the
 [process, *Independent work*](../../../HILD/process.md#independent-work) requires.
-A short "OK" or a technical choice is not such a mandate.
