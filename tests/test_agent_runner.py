@@ -119,6 +119,22 @@ def test_result_storage_is_private_and_outside_repository():
             raise AssertionError('results inside the checkout must be refused')
 
 
+
+def test_snapshot_detects_file_and_link_changes_without_following_links():
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / 'a').write_text('one')
+        (root / 'link').symlink_to('/nonexistent')
+        first = runner.snapshot_files(root)
+        assert not first['errors']
+        assert first['entries']['link']['kind'] == 'symlink'
+        (root / 'a').write_text('two')
+        second = runner.snapshot_files(root)
+        assert runner.compare_snapshots(first, second) == 'changed'
+        assert runner.compare_snapshots(second, second) == 'unchanged'
+        assert runner.compare_snapshots({'entries': {}, 'errors': ['denied']}, second) == 'unknown'
+
+
 if __name__ == '__main__':
     import unittest
     suite = unittest.TestSuite(

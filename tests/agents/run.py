@@ -6,12 +6,14 @@ requirements can be enforced. Nothing in this module starts an agent.
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import signal
 import subprocess
+import stat
 import re
 import sys
 import tempfile
@@ -128,6 +130,53 @@ def disclosure_findings(text):
     }
     return [name for name, pattern in patterns.items() if re.search(pattern, text)]
 
+
+
+
+def snapshot_files(root):
+    """Record files and symlinks without following links or reading Git metadata.
+
+    Errors and special files make the snapshot incomplete. A caller must not
+    interpret an incomplete snapshot as evidence that nothing changed.
+    """
+    root = Path(root).resolve(strict=True)
+    entries, errors = {}, []
+    def onerror(error):
+        errors.append(str(error))
+    for directory, dirs, files in os.walk(root, followlinks=False, onerror=onerror):
+        base = Path(directory)
+        if base == root and '.git' in dirs:
+            dirs.remove('.git')
+        # os.walk puts symlinks to directories in dirs; record rather than follow them.
+        names = files + [name for name in dirs if (base / name).is_symlink()]
+        dirs[:] = [name for name in dirs if not (base / name).is_symlink()]
+        for name in names:
+            path = base / name
+            relative = path.relative_to(root).as_posix()
+            if relative == '.git':
+                continue
+            try:
+                before = path.lstat()
+                mode = stat.S_IMODE(before.st_mode)
+                if stat.S_ISLNK(before.st_mode):
+                    entries[relative] = {'kind': 'symlink', 'target': os.readlink(path), 'mode': mode}
+                elif stat.S_ISREG(before.st_mode):
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    after = path.lstat()
+                    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns):
+                        raise OSError('file changed while being read')
+                    entries[relative] = {'kind': 'file', 'sha256': digest, 'mode': mode}
+                else:
+                    errors.append(f'{relative}: unsupported file type')
+            except OSError as error:
+                errors.append(f'{relative}: {error}')
+    return {'entries': entries, 'errors': errors}
+
+
+def compare_snapshots(before, after):
+    if before['errors'] or after['errors']:
+        return 'unknown'
+    return 'unchanged' if before['entries'] == after['entries'] else 'changed'
 
 
 def save_result(parent, record, *, repository):
