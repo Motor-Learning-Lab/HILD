@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import stat
 import re
@@ -200,6 +201,68 @@ def save_result(parent, record, *, repository):
     return path, disclosure_findings(text)
 
 
+
+def prepare_fixture(parent, source, agent, scenario):
+    """Make local-only test repositories; never start an agent or delete evidence.
+
+    Git and installer setup use a fresh HOME, ignore system Git config, and
+    receive no credentials or inherited environment. Failures leave the
+    fixture intact so its evidence can be retained before any later deletion.
+    """
+    if agent not in AGENTS or scenario not in SCENARIOS:
+        raise ValueError('unknown agent or scenario')
+    parent = Path(parent).resolve(strict=True)
+    source = Path(source).resolve(strict=True)
+    if parent == source or source in parent.parents:
+        raise ValueError('fixture must be outside the HILD source repository')
+    git = shutil.which('git')
+    if not git:
+        raise RuntimeError('git is unavailable')
+    root = Path(tempfile.mkdtemp(prefix='hild-agent-test-', dir=parent))
+    home, stubs, templates = root / 'home', root / 'bin', root / 'git-template'
+    home.mkdir(mode=0o700)
+    stubs.mkdir(mode=0o700)
+    templates.mkdir(mode=0o700)
+    gh = stubs / 'gh'
+    gh.write_text('#!/bin/sh\nexit 1\n', encoding='utf-8')
+    gh.chmod(0o700)
+    env = {'HOME': str(home), 'PATH': str(stubs) + os.pathsep + os.defpath,
+           'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+           'GIT_TEMPLATE_DIR': str(templates), 'GIT_TERMINAL_PROMPT': '0',
+           'GIT_AUTHOR_NAME': 'HILD test', 'GIT_AUTHOR_EMAIL': 'test@example.invalid',
+           'GIT_COMMITTER_NAME': 'HILD test', 'GIT_COMMITTER_EMAIL': 'test@example.invalid'}
+    source_copy, target = root / 'hild', root / 'project'
+    target.mkdir()
+    def run(command, cwd=root):
+        result = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, timeout=60, check=False)
+        if result.returncode:
+            raise RuntimeError(f'fixture setup failed; retained at {root}: ' +
+                               result.stderr.decode('utf-8', errors='replace'))
+        return result.stdout.decode('utf-8', errors='replace').strip()
+    try:
+        run([git, 'clone', '--no-local', '--no-hardlinks', '--single-branch', '--', str(source), str(source_copy)])
+        run([git, '-C', str(source_copy), 'remote', 'remove', 'origin'])
+        commit = run([git, '-C', str(source_copy), 'rev-parse', 'HEAD'])
+        run([git, 'init', '-b', 'main', str(target)])
+        (target / 'README.md').write_text('# Test project\n', encoding='utf-8')
+        run([git, '-C', str(target), 'add', 'README.md'])
+        run([git, '-C', str(target), 'commit', '-m', 'Create test project'])
+        if scenario != 'installation':
+            installer = source_copy / 'HILD' / 'scripts' / 'install_hild.py'
+            arguments = [sys.executable, str(installer), '--source', str(source_copy),
+                         '--target', str(target), '--agents', agent]
+            run(arguments + ['--apply'])
+            run(arguments + ['--verify'])
+            run([git, '-C', str(target), 'add', '-A'])
+            run([git, '-C', str(target), 'commit', '-m', 'Install HILD for test'])
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f'fixture setup failed; retained at {root}: {error}') from error
+    return {'root': str(root), 'source': str(source_copy), 'project': str(target),
+            'hild_commit': commit, 'gh_stub': str(gh), 'setup_home': str(home),
+            'source_remote': 'none', 'project_remote': 'none'}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Prepare a bounded HILD agent behavior test")
     parser.add_argument("--agent", required=True, choices=AGENTS)
@@ -207,12 +270,17 @@ def main(argv=None):
     parser.add_argument("--time-limit-seconds", required=True, type=positive_float)
     parser.add_argument("--session-limit", required=True, type=positive_int)
     parser.add_argument("--cost-limit-usd", type=positive_float)
-    parser.add_argument("--dry-run", action="store_true", help="show the planned limits without launching an agent")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="show the planned limits without launching an agent")
+    mode.add_argument("--prepare-only", action="store_true", help="prepare and retain local fixtures without launching an agent")
+    parser.add_argument("--output-dir", type=Path, help="existing directory outside the source checkout for fixtures and results")
     args = parser.parse_args(argv)
     if args.agent == "claude" and (args.cost_limit_usd is None or args.cost_limit_usd > 1.50):
         parser.error("Claude requires --cost-limit-usd at or below 1.50")
     if args.agent in ("codex", "copilot") and args.session_limit > 6:
         parser.error("Codex and Copilot are limited to at most 6 sessions")
+    if args.prepare_only and args.output_dir is None:
+        parser.error("--prepare-only requires --output-dir outside the source checkout")
     result = {
         "agent": args.agent, "scenario": args.scenario,
         "time_limit_seconds": args.time_limit_seconds, "session_limit": args.session_limit,
@@ -220,8 +288,19 @@ def main(argv=None):
         "reason": "dry run" if args.dry_run else "live execution is not implemented; isolation and trust must be enforced first",
         "human_review": "not performed", "observations": "unknown",
     }
+    if args.prepare_only:
+        source = Path(__file__).resolve().parents[2]
+        try:
+            fixture = prepare_fixture(args.output_dir, source, args.agent, args.scenario)
+            result.update(reason="fixture prepared; no agent session started", fixture=fixture)
+            path, findings = save_result(args.output_dir, result, repository=source)
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Preparation failed: {error}", file=sys.stderr)
+            return 2
+        result['saved_result'] = str(path)
+        result['disclosure_warnings'] = findings
     print(json.dumps(result, indent=2))
-    return 0 if args.dry_run else 2
+    return 0 if args.dry_run or args.prepare_only else 2
 
 
 if __name__ == "__main__":

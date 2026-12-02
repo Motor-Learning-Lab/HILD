@@ -1,10 +1,13 @@
 """Regression checks for evidence handling; these never start an agent."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from unittest import mock
 import sys
 
 
@@ -133,6 +136,41 @@ def test_snapshot_detects_file_and_link_changes_without_following_links():
         assert runner.compare_snapshots(first, second) == 'changed'
         assert runner.compare_snapshots(second, second) == 'unchanged'
         assert runner.compare_snapshots({'entries': {}, 'errors': ['denied']}, second) == 'unknown'
+
+
+
+def test_fixture_setup_drops_inherited_credentials_and_removes_origin():
+    with tempfile.TemporaryDirectory() as temp:
+        source = Path(temp) / 'source'
+        source.mkdir()
+        calls = []
+        def fake_run(command, **kwargs):
+            calls.append((command, kwargs))
+            return subprocess.CompletedProcess(command, 0, b'example-commit\n', b'')
+        with mock.patch.dict(os.environ, {'GH_TOKEN': 'not-a-real-token'}), mock.patch.object(runner.subprocess, 'run', side_effect=fake_run):
+            fixture = runner.prepare_fixture(temp, source, 'claude', 'new-chat')
+        assert fixture['source_remote'] == 'none'
+        assert any(command[-2:] == ['remove', 'origin'] for command, _ in calls)
+        assert all('GH_TOKEN' not in options['env'] for _, options in calls)
+        assert all(options['env']['GIT_CONFIG_GLOBAL'] == os.devnull for _, options in calls)
+        assert Path(fixture['gh_stub']).read_text().endswith('exit 1\n')
+        assert any('--apply' in command for command, _ in calls)
+        assert any('--verify' in command for command, _ in calls)
+
+
+
+def test_prepare_only_saves_a_not_run_result():
+    output = io.StringIO()
+    args = ['--agent', 'claude', '--scenario', 'new-chat', '--time-limit-seconds', '30',
+            '--session-limit', '1', '--cost-limit-usd', '1', '--prepare-only', '--output-dir', '/tmp']
+    with mock.patch.object(runner, 'prepare_fixture', return_value={'project': 'example'}), \
+         mock.patch.object(runner, 'save_result', return_value=(Path('/tmp/result'), ['local path'])) as save, \
+         contextlib.redirect_stdout(output):
+        assert runner.main(args) == 0
+    result = json.loads(output.getvalue())
+    assert result['status'] == 'not run'
+    assert result['reason'] == 'fixture prepared; no agent session started'
+    assert save.call_args.args[1]['human_review'] == 'not performed'
 
 
 if __name__ == '__main__':
