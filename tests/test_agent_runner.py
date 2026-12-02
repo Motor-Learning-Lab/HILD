@@ -1,8 +1,10 @@
 """Regression checks for evidence handling; these never start an agent."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import sys
 
 
@@ -56,6 +58,41 @@ def test_invalid_limits_are_rejected():
     assert invoke(*base, '--cost-limit-usd', '1.51').returncode != 0
     assert invoke(*base, '--cost-limit-usd', 'nan').returncode != 0
     assert invoke('--agent', 'copilot', '--scenario', 'new-chat', '--time-limit-seconds', '30', '--session-limit', '7', '--dry-run').returncode != 0
+
+
+def test_bounded_process_returns_output_and_failure():
+    result = runner.run_bounded([sys.executable, '-c', 'import sys; print("done"); sys.exit(3)'],
+                                cwd=str(RUNNER.parent), env=os.environ.copy(), timeout=5)
+    assert result['stdout'] == 'done\n'
+    assert result['returncode'] == 3
+    assert not result['timed_out']
+
+
+def test_bounded_process_stops_a_hung_child():
+    result = runner.run_bounded([sys.executable, '-c', 'import time; time.sleep(30)'],
+                                cwd=str(RUNNER.parent), env=os.environ.copy(), timeout=0.1)
+    assert result['timed_out']
+    assert result['returncode'] != 0
+
+
+
+def test_result_storage_is_private_and_outside_repository():
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        repo = root / 'repo'
+        repo.mkdir()
+        path, warnings = runner.save_result(root, {'reply': 'example /home/alice/file'}, repository=repo)
+        assert json.loads(path.read_text())['reply'].startswith('example')
+        assert 'local path' in warnings
+        assert path.stat().st_mode & 0o077 == 0
+        assert path.parent.stat().st_mode & 0o077 == 0
+        try:
+            runner.save_result(repo, {}, repository=repo)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('results inside the checkout must be refused')
+
 
 if __name__ == '__main__':
     import unittest

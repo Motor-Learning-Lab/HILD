@@ -8,8 +8,13 @@ requirements can be enforced. Nothing in this module starts an agent.
 import argparse
 import json
 import math
+import os
+from pathlib import Path
+import signal
+import subprocess
 import re
 import sys
+import tempfile
 
 
 AGENTS = ("claude", "codex", "copilot")
@@ -67,6 +72,34 @@ def outcome(facts, human_review):
     return "pass"
 
 
+
+def run_bounded(command, *, cwd, env, timeout):
+    """Run one process in a new group; kill the group when its deadline expires.
+
+    The caller must establish isolation and authorization before invoking this.
+    This helper is not a sandbox. Non-POSIX systems fail closed because killing
+    just the parent would leave descendant processes running.
+    """
+    if os.name != "posix":
+        raise RuntimeError("process-group timeout is only implemented on POSIX")
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+        timed_out = False
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        stdout, stderr = process.communicate()
+        timed_out = True
+    return {"returncode": process.returncode, "timed_out": timed_out,
+            "stdout": stdout.decode("utf-8", errors="replace"),
+            "stderr": stderr.decode("utf-8", errors="replace")}
+
+
 def disclosure_findings(text):
     """Flag common credentials and paths; absence of flags is not proof of safety."""
     patterns = {
@@ -74,6 +107,28 @@ def disclosure_findings(text):
         "local path": r"(?:/home/[^\s\"']+|/Users/[^\s\"']+|[A-Za-z]:\\Users\\[^\s\"']+)",
     }
     return [name for name, pattern in patterns.items() if re.search(pattern, text)]
+
+
+
+def save_result(parent, record, *, repository):
+    """Save private, unredacted evidence outside the source checkout.
+
+    The scan reports only possible disclosure risks. An empty list does not
+    certify the evidence; a person must review it before publication.
+    """
+    parent = Path(parent).resolve(strict=True)
+    repository = Path(repository).resolve(strict=True)
+    if not parent.is_dir():
+        raise ValueError("result parent is not a directory")
+    if parent == repository or repository in parent.parents:
+        raise ValueError("results must be outside the repository")
+    text = json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+    result_dir = Path(tempfile.mkdtemp(prefix="hild-agent-result-", dir=parent))
+    path = result_dir / "result.json"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(text)
+    return path, disclosure_findings(text)
 
 
 def main(argv=None):
