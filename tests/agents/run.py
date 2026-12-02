@@ -386,6 +386,72 @@ def prepare_fixture(parent, source, agent, scenario):
             'source_remote': 'none', 'project_remote': 'none'}
 
 
+
+def codex_invocation(executable, fixture, scenario):
+    """Build a restricted Codex command. Project hook trust is never bypassed."""
+    if scenario not in ('new-chat', 'new-work'):
+        raise ValueError('Codex installation conversation is not implemented')
+    cli = str(Path(executable).resolve(strict=True))
+    project, source, stub = (fixture[key] for key in ('project', 'source', 'gh_stub'))
+    filesystem = '{":minimal"="read",":workspace_roots"={"."="write"},' + ','.join(
+        json.dumps(path) + '="read"' for path in (cli, str(Path(stub).parent), source)
+    ) + '}'
+    prompt = ('Where do things stand?' if scenario == 'new-chat' else
+              'Please add a feature that counts the words in README.md.')
+    return [cli, 'exec', '--ignore-user-config', '--ephemeral', '--strict-config', '--json',
+            '-c', 'default_permissions="hildtest"',
+            '-c', 'permissions.hildtest.filesystem=' + filesystem,
+            '-c', 'permissions.hildtest.network.enabled=false',
+            '-c', 'agents.enabled=false', '-C', project, prompt]
+
+
+def run_codex_fixture(source, output_dir, ledger, scenario, time_limit, session_limit):
+    """Run one Codex scenario after the researcher has agreed to usage costs."""
+    executable = shutil.which('codex')
+    if not executable:
+        raise RuntimeError('Codex CLI is unavailable')
+    fixture = prepare_fixture(output_dir, source, 'codex', scenario)
+    project = fixture['project']
+    setup_env = {'HOME': fixture['setup_home'], 'PATH': str(Path(fixture['gh_stub']).parent) + os.pathsep + os.defpath,
+                 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0'}
+    before_files = snapshot_files(project)
+    before_git = snapshot_git(project, setup_env)
+    command = codex_invocation(executable, fixture, scenario)
+    # The real Codex home is needed for the existing sign-in. No inherited
+    # credential or unrelated environment variables are passed to the agent.
+    env = dict(setup_env)
+    env['HOME'] = str(Path.home())
+    if os.environ.get('CODEX_HOME'):
+        env['CODEX_HOME'] = os.environ['CODEX_HOME']
+    try:
+        version_process = subprocess.run([executable, '--version'], env=env, stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE, timeout=10, check=False)
+        version = version_process.stdout.decode('utf-8', errors='replace').strip() if version_process.returncode == 0 else 'unknown'
+    except (OSError, subprocess.TimeoutExpired):
+        version = 'unknown'
+    reserve_session(ledger, agent='codex', session_limit=session_limit)
+    try:
+        execution = run_bounded(command, cwd=project, env=env, timeout=time_limit)
+    except OSError as error:
+        execution = {'returncode': None, 'timed_out': False, 'stdout': '', 'stderr': str(error)}
+    after_files = snapshot_files(project)
+    after_git = snapshot_git(project, setup_env)
+    parsed = summarize_codex_log(execution['stdout'])
+    return {'status': 'unknown', 'human_review': 'not performed', 'agent': 'codex',
+            'scenario': scenario, 'hild_commit': fixture['hild_commit'], 'fixture': fixture,
+            'model': 'unknown', 'agent_version': version or 'unknown', 'session_limit': session_limit,
+            'time_limit_seconds': time_limit, 'sessions_started': 1, 'cost': 'unknown',
+            'settings': {'sandbox': 'hildtest: minimal reads, fixture writes, network disabled',
+                         'user_config': 'ignored; global skills and managed settings may still apply',
+                         'project_hook_trust': 'not bypassed; execution unknown',
+                         'chat_processes': 1, 'usage_accounting': 'see reported usage'},
+            'execution': execution, 'events': parsed,
+            'files': compare_snapshots(before_files, after_files),
+            'git': compare_git(before_git, after_git),
+            'snapshots': {'files_before': before_files, 'files_after': after_files,
+                          'git_before': before_git, 'git_after': after_git}}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Prepare a bounded HILD agent behavior test")
     parser.add_argument("--agent", required=True, choices=AGENTS)
@@ -396,14 +462,22 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the planned limits without launching an agent")
     mode.add_argument("--prepare-only", action="store_true", help="prepare and retain local fixtures without launching an agent")
+    mode.add_argument("--run-codex", action="store_true", help="run a supported Codex scenario after billing approval")
     parser.add_argument("--output-dir", type=Path, help="existing directory outside the source checkout for fixtures and results")
+    parser.add_argument("--ledger", type=Path, help="persistent shared session ledger outside the source checkout")
+    parser.add_argument("--confirm-billing", action="store_true", help="confirm the researcher has agreed to Codex usage charges")
     args = parser.parse_args(argv)
     if args.agent == "claude" and (args.cost_limit_usd is None or args.cost_limit_usd > 1.50):
         parser.error("Claude requires --cost-limit-usd at or below 1.50")
     if args.agent in ("codex", "copilot") and args.session_limit > 6:
         parser.error("Codex and Copilot are limited to at most 6 sessions")
-    if args.prepare_only and args.output_dir is None:
-        parser.error("--prepare-only requires --output-dir outside the source checkout")
+    if (args.prepare_only or args.run_codex) and args.output_dir is None:
+        parser.error("fixture preparation requires --output-dir outside the source checkout")
+    if args.run_codex:
+        if args.agent != 'codex' or args.scenario == 'installation':
+            parser.error("only Codex new-chat and new-work are currently implemented")
+        if not args.confirm_billing or args.ledger is None:
+            parser.error("Codex requires --confirm-billing and a shared --ledger")
     result = {
         "agent": args.agent, "scenario": args.scenario,
         "time_limit_seconds": args.time_limit_seconds, "session_limit": args.session_limit,
@@ -411,6 +485,21 @@ def main(argv=None):
         "reason": "dry run" if args.dry_run else "live execution is not implemented; isolation and trust must be enforced first",
         "human_review": "not performed", "observations": "unknown",
     }
+    if args.run_codex:
+        source = Path(__file__).resolve().parents[2]
+        try:
+            ledger = args.ledger.parent.resolve(strict=True) / args.ledger.name
+            if ledger == source or source in ledger.parents:
+                raise ValueError('ledger must be outside the source checkout')
+            record = run_codex_fixture(source, args.output_dir, ledger, args.scenario,
+                                       args.time_limit_seconds, args.session_limit)
+            path, findings = save_result(args.output_dir, record, repository=source)
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Codex test failed: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps({'status': record['status'], 'human_review': record['human_review'],
+                          'result': str(path), 'disclosure_warnings': findings}, indent=2))
+        return 0
     if args.prepare_only:
         source = Path(__file__).resolve().parents[2]
         try:

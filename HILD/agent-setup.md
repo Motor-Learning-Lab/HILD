@@ -17,7 +17,7 @@ has discovered or used the skills.
 | Agent | Shared skills | Optional startup file | Current evidence |
 |---|---|---|---|
 | Codex | `.agents/skills/hild-*/SKILL.md` | `.codex/hooks.json` from [template](templates/codex-hooks.json) | Supported locations documented; not tested in a live Codex session |
-| GitHub Copilot CLI/cloud | `.agents/skills/hild-*/SKILL.md` | `.github/hooks/hild.json` from [template](templates/copilot-hooks.json) | Supported locations documented; not tested in a live Copilot session |
+| GitHub Copilot CLI/cloud | `.agents/skills/hild-*/SKILL.md` | `.github/hooks/hild.json` from [template](templates/copilot-hooks.json) | Supported locations documented; CLI 1.0.119 installed for [scope #53](https://github.com/Motor-Learning-Lab/HILD/issues/53), but not tested in a live Copilot session |
 | Claude Code | `.agents/skills/hild-*/SKILL.md`, found through the skills index in `AGENTS.md`, which `CLAUDE.md` imports with `@AGENTS.md` | `.claude/settings.json` from [template](templates/claude-settings.json) | Tested in [scope #19](https://github.com/Motor-Learning-Lab/HILD/issues/19#issuecomment-6748912826): with the import and index, Claude chose and followed the right skill and stopped before acting; headless runs. A live onboarding on Windows on 2026-11-22 found the skills through the index ([results](https://github.com/Motor-Learning-Lab/HILD/issues/12#issuecomment-7071278845)) |
 
 Claude Code does not read `.agents/skills/`, and `CLAUDE.md` loads other files

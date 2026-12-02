@@ -1,8 +1,9 @@
 # Agent behavior tests
 
 Work in progress for [scope #53](https://github.com/Motor-Learning-Lab/HILD/issues/53).
-Live execution is **not implemented**. The command below validates arguments and
-reports a plan without starting an agent:
+No live scenarios have run, and this draft is not ready for use as evidence.
+
+A dry run validates arguments and starts no agent:
 
 ```sh
 python tests/agents/run.py --agent claude --scenario new-chat --time-limit-seconds 120 --session-limit 1 --cost-limit-usd 1.50 --dry-run
@@ -10,21 +11,29 @@ python tests/agents/run.py --agent claude --scenario new-chat --time-limit-secon
 
 Choose an agent (`claude`, `codex`, `copilot`) and scenario (`new-chat`,
 `new-work`, `installation`) and provide explicit time and session limits.
-Claude also requires a per-attempt cost limit of at most $1.50. The dry run
-does not prove that a real execution would respect these limits. The total
-Claude budget, real session counting, agent isolation, trust, live logging,
-and agent adapters still need implementation. Without `--dry-run`,
-the command refuses to run and returns a nonzero status. No live agent tests
-have been run for this work.
-
-The disclosure helper flags some common secrets and local paths; it cannot
-prove that output is safe to publish. A human must inspect evidence before it
-is posted.
+Claude requires a per-attempt cost limit of at most $1.50. A dry run does not
+prove that a real execution would respect these limits.
 
 To prepare a fixture without starting an agent, replace `--dry-run` with
 `--prepare-only --output-dir /tmp`. This creates a local HILD checkout and a
 test project without remotes, with an inert `gh` and a separate setup home.
-The command retains the fixture and writes a private result outside this
-checkout. Setup isolation does not establish that a future agent session is
-isolated. Preserve the evidence required by [scope #53](https://github.com/Motor-Learning-Lab/HILD/issues/53)
-before deleting test repositories.
+The fixture and a private result are retained outside the checkout. Setup
+isolation alone does not establish that an agent session is isolated.
+
+A draft Codex adapter supports `new-chat` and `new-work` only. It requires
+`--run-codex --confirm-billing --output-dir /tmp --ledger /tmp/hild-53-ledger.json`.
+**Before the first run, the researcher must hear the current billing
+information and agree**, as the scope requires. Reuse the same ledger for every
+attempt, including debugging: using another ledger defeats the cumulative
+session limit. The adapter disables shell network access, uses a restricted
+filesystem profile, and does not bypass project hook trust. It excludes user
+configuration, though managed settings and global skills may still apply.
+The actual session has not been tested. Codex installation, Claude and Copilot
+live adapters remain unimplemented.
+
+Results contain unredacted logs and are private. The disclosure helper flags
+some common secrets and local paths; an empty warning list cannot prove that
+output is safe to publish. A person must inspect it before posting evidence.
+Preserve the evidence required by [scope #53](https://github.com/Motor-Learning-Lab/HILD/issues/53)
+before deleting test repositories. A result stays unknown until its facts and
+replies have been reviewed by a person.

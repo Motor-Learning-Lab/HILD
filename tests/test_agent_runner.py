@@ -257,6 +257,59 @@ def test_git_comparison_refuses_to_guess_when_evidence_is_missing():
         assert 'error' in runner.snapshot_git('/tmp', {})
 
 
+
+def test_codex_command_requires_restricted_profile_and_no_trust_bypass():
+    fixture = {'project': '/tmp/example/project', 'source': '/tmp/example/hild', 'gh_stub': '/tmp/example/bin/gh'}
+    command = runner.codex_invocation(sys.executable, fixture, 'new-work')
+    assert '--ignore-user-config' in command
+    assert '--ephemeral' in command
+    assert 'permissions.hildtest.network.enabled=false' in command
+    assert any('":workspace_roots"' in arg for arg in command)
+    assert not any('bypass' in arg or arg == '--trust' for arg in command)
+    try:
+        runner.codex_invocation(sys.executable, fixture, 'installation')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('installation conversation is not implemented')
+
+
+def test_codex_cannot_start_without_billing_confirmation_and_ledger():
+    args = ['--agent', 'codex', '--scenario', 'new-chat', '--time-limit-seconds', '30',
+            '--session-limit', '1', '--run-codex', '--output-dir', '/tmp']
+    assert invoke(*args).returncode != 0
+    assert invoke(*args, '--confirm-billing').returncode != 0
+    assert invoke(*args, '--ledger', '/tmp/ledger').returncode != 0
+
+
+def test_codex_run_reserves_before_start_and_excludes_token_environment():
+    fixture = {'project': '/tmp/example/project', 'source': '/tmp/example/hild',
+               'gh_stub': '/tmp/example/bin/gh', 'setup_home': '/tmp/example/home',
+               'hild_commit': 'abc'}
+    order = []
+    def reserve(*args, **kwargs):
+        order.append('reserved')
+    def bounded(command, **kwargs):
+        order.append('started')
+        assert 'GH_TOKEN' not in kwargs['env']
+        return {'returncode': 0, 'timed_out': False, 'stdout': '', 'stderr': ''}
+    version = subprocess.CompletedProcess([], 0, b'codex test-version', b'')
+    with mock.patch.dict(os.environ, {'GH_TOKEN': 'not-real'}), \
+         mock.patch.object(runner, 'prepare_fixture', return_value=fixture), \
+         mock.patch.object(runner.shutil, 'which', return_value=sys.executable), \
+         mock.patch.object(runner, 'snapshot_files', return_value={'entries': {}, 'errors': []}), \
+         mock.patch.object(runner, 'snapshot_git', return_value={'error': 'unknown'}), \
+         mock.patch.object(runner, 'reserve_session', side_effect=reserve), \
+         mock.patch.object(runner, 'run_bounded', side_effect=bounded), \
+         mock.patch.object(runner.subprocess, 'run', return_value=version):
+        result = runner.run_codex_fixture('/tmp/source', '/tmp', '/tmp/ledger', 'new-chat', 30, 1)
+    assert order == ['reserved', 'started']
+    assert result['status'] == 'unknown'
+    assert result['human_review'] == 'not performed'
+    assert result['git'] == 'unknown'
+    assert result['agent_version'] == 'codex test-version'
+
+
 if __name__ == '__main__':
     import unittest
     suite = unittest.TestSuite(
