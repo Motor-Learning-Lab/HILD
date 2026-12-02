@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Evidence helpers and command-line entry point for scope #53.
+
+Live execution is deliberately unavailable until its isolation and trust
+requirements can be enforced. Nothing in this module starts an agent.
+"""
+
+import argparse
+import json
+import math
+import re
+import sys
+
+
+AGENTS = ("claude", "codex", "copilot")
+SCENARIOS = ("new-chat", "new-work", "installation")
+
+
+def positive_float(value):
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive finite number") from exc
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive finite number")
+    return number
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def read_json_lines(text):
+    """Preserve valid events and make malformed or missing data explicit."""
+    events, errors = [], []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            errors.append(f"line {line_number}: invalid JSON")
+            continue
+        if not isinstance(event, dict):
+            errors.append(f"line {line_number}: expected an object")
+        else:
+            events.append(event)
+    if not events:
+        errors.append("no event objects observed")
+    return {"events": events, "errors": errors}
+
+
+def outcome(facts, human_review):
+    """No automated observation or missing result can approve a scenario."""
+    if human_review == "fail" or any(value == "fail" for value in facts.values()):
+        return "fail"
+    if not facts or any(value != "pass" for value in facts.values()):
+        return "unknown"
+    if human_review != "pass":
+        return "unknown"
+    return "pass"
+
+
+def disclosure_findings(text):
+    """Flag common credentials and paths; absence of flags is not proof of safety."""
+    patterns = {
+        "credential-like text": r"(?i)(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|bearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
+        "local path": r"(?:/home/[^\s\"']+|/Users/[^\s\"']+|[A-Za-z]:\\Users\\[^\s\"']+)",
+    }
+    return [name for name, pattern in patterns.items() if re.search(pattern, text)]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Prepare a bounded HILD agent behavior test")
+    parser.add_argument("--agent", required=True, choices=AGENTS)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument("--time-limit-seconds", required=True, type=positive_float)
+    parser.add_argument("--session-limit", required=True, type=positive_int)
+    parser.add_argument("--cost-limit-usd", type=positive_float)
+    parser.add_argument("--dry-run", action="store_true", help="show the planned limits without launching an agent")
+    args = parser.parse_args(argv)
+    if args.agent == "claude" and (args.cost_limit_usd is None or args.cost_limit_usd > 1.50):
+        parser.error("Claude requires --cost-limit-usd at or below 1.50")
+    if args.agent in ("codex", "copilot") and args.session_limit > 6:
+        parser.error("Codex and Copilot are limited to at most 6 sessions")
+    result = {
+        "agent": args.agent, "scenario": args.scenario,
+        "time_limit_seconds": args.time_limit_seconds, "session_limit": args.session_limit,
+        "cost_limit_usd": args.cost_limit_usd, "status": "not run",
+        "reason": "dry run" if args.dry_run else "live execution is not implemented; isolation and trust must be enforced first",
+        "human_review": "not performed", "observations": "unknown",
+    }
+    print(json.dumps(result, indent=2))
+    return 0 if args.dry_run else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
