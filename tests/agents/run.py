@@ -437,10 +437,12 @@ def run_codex_fixture(source, output_dir, ledger, scenario, time_limit, session_
     after_files = snapshot_files(project)
     after_git = snapshot_git(project, setup_env)
     parsed = summarize_codex_log(execution['stdout'])
-    return {'status': 'unknown', 'human_review': 'not performed', 'agent': 'codex',
+    status = 'fail' if execution['timed_out'] or execution['returncode'] != 0 else 'unknown'
+    return {'status': status, 'human_review': 'not performed', 'agent': 'codex',
             'scenario': scenario, 'hild_commit': fixture['hild_commit'], 'fixture': fixture,
             'model': 'unknown', 'agent_version': version or 'unknown', 'session_limit': session_limit,
-            'time_limit_seconds': time_limit, 'sessions_started': 1, 'cost': 'unknown',
+            'time_limit_seconds': time_limit, 'sessions_reserved': 1,
+            'sessions_started': 0 if execution['returncode'] is None else 1, 'cost': 'unknown',
             'settings': {'sandbox': 'hildtest: minimal reads, fixture writes, network disabled',
                          'user_config': 'ignored; global skills and managed settings may still apply',
                          'project_hook_trust': 'not bypassed; execution unknown',

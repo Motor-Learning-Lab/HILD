@@ -310,6 +310,24 @@ def test_codex_run_reserves_before_start_and_excludes_token_environment():
     assert result['agent_version'] == 'codex test-version'
 
 
+
+def test_codex_timeout_is_not_reported_as_unknown_success():
+    fixture = {'project': '/tmp/example/project', 'source': '/tmp/example/hild',
+               'gh_stub': '/tmp/example/bin/gh', 'setup_home': '/tmp/example/home', 'hild_commit': 'abc'}
+    timed_out = {'returncode': -9, 'timed_out': True, 'stdout': '', 'stderr': ''}
+    version = subprocess.CompletedProcess([], 0, b'codex test-version', b'')
+    with mock.patch.object(runner, 'prepare_fixture', return_value=fixture), \
+         mock.patch.object(runner.shutil, 'which', return_value=sys.executable), \
+         mock.patch.object(runner, 'snapshot_files', return_value={'entries': {}, 'errors': []}), \
+         mock.patch.object(runner, 'snapshot_git', return_value={'error': 'unknown'}), \
+         mock.patch.object(runner, 'reserve_session'), \
+         mock.patch.object(runner, 'run_bounded', return_value=timed_out), \
+         mock.patch.object(runner.subprocess, 'run', return_value=version):
+        result = runner.run_codex_fixture('/tmp/source', '/tmp', '/tmp/ledger', 'new-chat', 1, 1)
+    assert result['status'] == 'fail'
+    assert result['sessions_reserved'] == result['sessions_started'] == 1
+
+
 if __name__ == '__main__':
     import unittest
     suite = unittest.TestSuite(
