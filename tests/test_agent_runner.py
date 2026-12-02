@@ -25,6 +25,23 @@ def test_json_lines_keep_evidence_and_report_bad_input():
     assert runner.read_json_lines('')['errors']
 
 
+
+def test_codex_log_keeps_reported_events_without_inventing_reads():
+    log = '\n'.join(json.dumps(event) for event in [
+        {'type': 'item.completed', 'item': {'type': 'command_execution', 'command': 'cat file', 'status': 'completed', 'exit_code': 0}},
+        {'type': 'item.completed', 'item': {'type': 'agent_message', 'text': 'Hello'}},
+        {'type': 'turn.completed', 'usage': {'input_tokens': 12}},
+    ])
+    result = runner.summarize_codex_log(log + '\nnot-json')
+    assert result['commands'][0]['command'] == 'cat file'
+    assert result['replies'] == ['Hello']
+    assert result['usage'] == [{'input_tokens': 12}]
+    assert result['file_reads'] == 'unknown'
+    assert result['hook_events'] == 'unknown'
+    assert result['parse_errors']
+    assert runner.summarize_codex_log('')['usage'] == 'unknown'
+
+
 def test_outcome_requires_all_facts_and_human_review():
     assert runner.outcome({}, 'pass') == 'unknown'
     assert runner.outcome({'hook': 'unknown'}, 'pass') == 'unknown'
@@ -74,6 +91,14 @@ def test_bounded_process_stops_a_hung_child():
     assert result['timed_out']
     assert result['returncode'] != 0
 
+
+
+
+def test_deadline_also_stops_a_child_holding_output_open():
+    program = 'import subprocess, sys; subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])'
+    result = runner.run_bounded([sys.executable, '-c', program],
+                                cwd=str(RUNNER.parent), env=os.environ.copy(), timeout=0.2)
+    assert result['timed_out']
 
 
 def test_result_storage_is_private_and_outside_repository():

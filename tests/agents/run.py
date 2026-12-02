@@ -61,6 +61,26 @@ def read_json_lines(text):
     return {"events": events, "errors": errors}
 
 
+
+def summarize_codex_log(text):
+    """Extract reported Codex events without inferring unreported file reads."""
+    parsed = read_json_lines(text)
+    commands, replies, usage = [], [], []
+    for event in parsed["events"]:
+        item = event.get("item")
+        if event.get("type") == "item.completed" and isinstance(item, dict):
+            if item.get("type") == "command_execution" and isinstance(item.get("command"), str):
+                commands.append({"command": item["command"], "status": item.get("status"),
+                                 "exit_code": item.get("exit_code")})
+            elif item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+                replies.append(item["text"])
+        if event.get("type") == "turn.completed" and isinstance(event.get("usage"), dict):
+            usage.append(event["usage"])
+    return {"commands": commands, "replies": replies, "usage": usage or "unknown",
+            "file_reads": "unknown", "hook_events": "unknown",
+            "parse_errors": parsed["errors"]}
+
+
 def outcome(facts, human_review):
     """No automated observation or missing result can approve a scenario."""
     if human_review == "fail" or any(value == "fail" for value in facts.values()):
