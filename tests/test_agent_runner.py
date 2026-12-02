@@ -1,4 +1,5 @@
 """Regression checks for evidence handling; these never start an agent."""
+import concurrent.futures
 import contextlib
 import importlib.util
 import io
@@ -57,6 +58,7 @@ def test_outcome_requires_all_facts_and_human_review():
 def test_disclosure_scan_flags_common_secrets_and_paths():
     assert 'credential-like text' in runner.disclosure_findings('Bearer example-secret')
     assert 'local path' in runner.disclosure_findings('/home/example/project')
+    assert 'local path' in runner.disclosure_findings('/tmp/hild-agent-test-example')
     assert runner.disclosure_findings('A harmless response') == []
 
 
@@ -171,6 +173,58 @@ def test_prepare_only_saves_a_not_run_result():
     assert result['status'] == 'not run'
     assert result['reason'] == 'fixture prepared; no agent session started'
     assert save.call_args.args[1]['human_review'] == 'not performed'
+
+
+
+def test_shared_ledger_enforces_session_and_total_cost_limits():
+    with tempfile.TemporaryDirectory() as temp:
+        ledger = Path(temp) / 'ledger.json'
+        for _ in range(3):
+            runner.reserve_session(ledger, agent='claude', session_limit=6, cost_limit=1.5)
+        try:
+            runner.reserve_session(ledger, agent='claude', session_limit=6, cost_limit=1.5)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('the total Claude budget must be enforced')
+        runner.reserve_session(ledger, agent='codex', session_limit=1)
+        try:
+            runner.reserve_session(ledger, agent='codex', session_limit=1)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('the session limit must be enforced')
+        assert len(json.loads(ledger.read_text())['attempts']) == 4
+        assert ledger.stat().st_mode & 0o077 == 0
+
+
+def test_corrupt_ledger_never_grants_a_session():
+    with tempfile.TemporaryDirectory() as temp:
+        ledger = Path(temp) / 'ledger.json'
+        ledger.write_text('not json')
+        try:
+            runner.reserve_session(ledger, agent='claude', session_limit=1, cost_limit=1)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('a corrupt ledger must fail closed')
+        assert ledger.read_text() == 'not json'
+
+
+
+def test_concurrent_reservations_cannot_exceed_session_limit():
+    with tempfile.TemporaryDirectory() as temp:
+        ledger = Path(temp) / 'ledger.json'
+        def reserve(_):
+            try:
+                runner.reserve_session(ledger, agent='codex', session_limit=6)
+                return True
+            except ValueError:
+                return False
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(reserve, range(12)))
+        assert sum(results) == 6
+        assert len(json.loads(ledger.read_text())['attempts']) == 6
 
 
 if __name__ == '__main__':

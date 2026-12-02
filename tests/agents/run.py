@@ -6,6 +6,7 @@ requirements can be enforced. Nothing in this module starts an agent.
 """
 
 import argparse
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 import math
@@ -127,7 +128,7 @@ def disclosure_findings(text):
     """Flag common credentials and paths; absence of flags is not proof of safety."""
     patterns = {
         "credential-like text": r"(?i)(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|bearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
-        "local path": r"(?:/home/[^\s\"']+|/Users/[^\s\"']+|[A-Za-z]:\\Users\\[^\s\"']+)",
+        "local path": r"(?:/(?:home|Users|tmp|var|mnt|private)/[^\s\"']+|[A-Za-z]:\\[^\s\"']+)",
     }
     return [name for name, pattern in patterns.items() if re.search(pattern, text)]
 
@@ -200,6 +201,69 @@ def save_result(parent, record, *, repository):
         stream.write(text)
     return path, disclosure_findings(text)
 
+
+
+
+def reserve_session(ledger_path, *, agent, session_limit, cost_limit=None):
+    """Reserve one attempt before launching; never refund an unknown cost.
+
+    A shared, persistent ledger is required for the entire scope, including
+    debugging attempts. POSIX locking serializes concurrent reservations.
+    Costs are reserved at the full attempt cap, a conservative accounting rule.
+    """
+    try:
+        import fcntl
+    except ImportError as error:
+        raise RuntimeError('session accounting requires POSIX file locking') from error
+    if agent not in AGENTS or not isinstance(session_limit, int) or session_limit <= 0:
+        raise ValueError('invalid agent or session limit')
+    if agent in ('codex', 'copilot') and session_limit > 6:
+        raise ValueError('session limit exceeds scope maximum')
+    try:
+        cost = Decimal(str(cost_limit)) if cost_limit is not None else Decimal('0')
+    except InvalidOperation as error:
+        raise ValueError('invalid cost limit') from error
+    if agent == 'claude' and (not cost.is_finite() or cost <= 0 or cost > Decimal('1.50')):
+        raise ValueError('invalid Claude attempt limit')
+    if agent != 'claude' and cost_limit is not None and (not cost.is_finite() or cost <= 0):
+        raise ValueError('invalid cost limit')
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    fd = os.open(ledger_path, flags, 0o600)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError('session ledger must be a regular file')
+    with os.fdopen(fd, 'r+', encoding='utf-8') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        try:
+            text = stream.read()
+            ledger = json.loads(text) if text else {'version': 1, 'attempts': []}
+            if not isinstance(ledger, dict) or ledger.get('version') != 1 or not isinstance(ledger.get('attempts'), list):
+                raise ValueError('invalid session ledger')
+            attempts = ledger['attempts']
+            if any(not isinstance(item, dict) or item.get('agent') not in AGENTS for item in attempts):
+                raise ValueError('invalid session ledger')
+            count = sum(item['agent'] == agent for item in attempts)
+            if count >= session_limit:
+                raise ValueError('session limit reached')
+            try:
+                amounts = [Decimal(item['reserved_usd']) for item in attempts]
+            except (KeyError, InvalidOperation, TypeError) as error:
+                raise ValueError('invalid session ledger') from error
+            if any(not amount.is_finite() or amount < 0 for amount in amounts):
+                raise ValueError('invalid session ledger')
+            spent = sum((amount for item, amount in zip(attempts, amounts) if item['agent'] == 'claude'), Decimal('0'))
+            if agent == 'claude' and spent + cost > Decimal('5'):
+                raise ValueError('Claude total budget exhausted')
+            attempts.append({'agent': agent, 'reserved_usd': str(cost)})
+            stream.seek(0)
+            json.dump(ledger, stream, indent=2)
+            stream.write('\n')
+            stream.truncate()
+            stream.flush()
+            os.fsync(stream.fileno())
+            return len(attempts)
+        finally:
+            fcntl.flock(stream, fcntl.LOCK_UN)
 
 
 def prepare_fixture(parent, source, agent, scenario):
