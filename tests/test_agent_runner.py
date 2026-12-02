@@ -46,6 +46,24 @@ def test_codex_log_keeps_reported_events_without_inventing_reads():
     assert runner.summarize_codex_log('')['usage'] == 'unknown'
 
 
+
+def test_claude_log_extracts_only_reported_events():
+    log = '\n'.join(json.dumps(event) for event in [
+        {'type': 'system', 'subtype': 'hook_started', 'hook_name': 'SessionStart'},
+        {'type': 'assistant', 'message': {'content': [
+            {'type': 'tool_use', 'name': 'Read', 'input': {'file_path': 'README.md'}},
+            {'type': 'text', 'text': 'Here is the status.'}]}},
+        {'type': 'result', 'total_cost_usd': 0.12},
+    ])
+    result = runner.summarize_claude_log(log)
+    assert result['tools'][0]['name'] == 'Read'
+    assert result['replies'] == ['Here is the status.']
+    assert result['hook_events'][0]['subtype'] == 'hook_started'
+    assert result['reported_cost_usd'] == [0.12]
+    assert result['file_reads'] == 'unknown'
+    assert runner.summarize_claude_log('')['hook_events'] == 'unknown'
+
+
 def test_outcome_requires_all_facts_and_human_review():
     assert runner.outcome({}, 'pass') == 'unknown'
     assert runner.outcome({'hook': 'unknown'}, 'pass') == 'unknown'
@@ -225,6 +243,18 @@ def test_concurrent_reservations_cannot_exceed_session_limit():
             results = list(pool.map(reserve, range(12)))
         assert sum(results) == 6
         assert len(json.loads(ledger.read_text())['attempts']) == 6
+
+
+
+def test_git_comparison_refuses_to_guess_when_evidence_is_missing():
+    clean = {'head': 'abc', 'branches': 'main:abc', 'objects': 'commit abc', 'status': ''}
+    changed = {'head': 'def', 'branches': 'main:def', 'objects': 'commit def', 'status': ''}
+    assert runner.compare_git(clean, clean) == 'unchanged'
+    assert runner.compare_git(clean, changed) == 'changed'
+    assert runner.compare_git(clean, {'error': 'git failed'}) == 'unknown'
+    assert runner.compare_git(clean, {'head': 'abc'}) == 'unknown'
+    with mock.patch.object(runner.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, b'', b'failed')):
+        assert 'error' in runner.snapshot_git('/tmp', {})
 
 
 if __name__ == '__main__':

@@ -85,6 +85,32 @@ def summarize_codex_log(text):
             "parse_errors": parsed["errors"]}
 
 
+
+def summarize_claude_log(text):
+    """Extract reported stream events; missing observations remain unknown."""
+    parsed = read_json_lines(text)
+    tools, replies, hooks, costs = [], [], [], []
+    for event in parsed['events']:
+        if event.get('type') == 'assistant':
+            message = event.get('message')
+            content = message.get('content') if isinstance(message, dict) else None
+            if isinstance(content, list):
+                for block in content:
+                    if not isinstance(block, dict):
+                        continue
+                    if block.get('type') == 'tool_use':
+                        tools.append({'name': block.get('name'), 'input': block.get('input')})
+                    elif block.get('type') == 'text' and isinstance(block.get('text'), str):
+                        replies.append(block['text'])
+        if event.get('type') == 'system' and str(event.get('subtype', '')).startswith('hook_'):
+            hooks.append(event)
+        if event.get('type') == 'result' and isinstance(event.get('total_cost_usd'), (int, float)):
+            costs.append(event['total_cost_usd'])
+    return {'tools': tools, 'replies': replies, 'hook_events': hooks or 'unknown',
+            'reported_cost_usd': costs or 'unknown', 'file_reads': 'unknown',
+            'parse_errors': parsed['errors']}
+
+
 def outcome(facts, human_review):
     """No automated observation or missing result can approve a scenario."""
     if human_review == "fail" or any(value == "fail" for value in facts.values()):
@@ -173,6 +199,39 @@ def snapshot_files(root):
             except OSError as error:
                 errors.append(f'{relative}: {error}')
     return {'entries': entries, 'errors': errors}
+
+
+
+def snapshot_git(project, env):
+    """Record HEAD, branches and dirty state, or an error rather than a guess."""
+    git = shutil.which('git')
+    if not git:
+        return {'error': 'git is unavailable'}
+    results = {}
+    commands = {'head': ['rev-parse', 'HEAD'],
+                'branches': ['for-each-ref', '--format=%(refname):%(objectname)', 'refs/heads/'],
+                'objects': ['cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectname)'],
+                'status': ['status', '--porcelain=v1', '--untracked-files=all']}
+    for name, args in commands.items():
+        try:
+            proc = subprocess.run([git, '-C', str(project), '-c', 'core.fsmonitor=false',
+                                   '-c', 'core.hooksPath=/dev/null', *args],
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=30, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return {'error': str(error)}
+        if proc.returncode:
+            return {'error': proc.stderr.decode('utf-8', errors='replace')}
+        results[name] = proc.stdout.decode('utf-8', errors='replace')
+    return results
+
+
+def compare_git(before, after):
+    if 'error' in before or 'error' in after:
+        return 'unknown'
+    if any(key not in before or key not in after for key in ('head', 'branches', 'objects', 'status')):
+        return 'unknown'
+    return 'unchanged' if before == after else 'changed'
 
 
 def compare_snapshots(before, after):
