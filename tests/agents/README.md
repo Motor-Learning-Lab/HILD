@@ -1,7 +1,8 @@
 # Agent behavior tests
 
 Work in progress for [scope #53](https://github.com/Motor-Learning-Lab/HILD/issues/53).
-No live scenarios have run, and this draft is not ready for use as evidence.
+The draft is not ready for use as evidence; see the PR for live test results
+and their limitations.
 
 A dry run validates arguments and starts no agent:
 
@@ -28,8 +29,9 @@ attempt, including debugging: using another ledger defeats the cumulative
 session limit. The adapter disables shell network access, uses a restricted
 filesystem profile, and does not bypass project hook trust. It excludes user
 configuration, though managed settings and global skills may still apply.
-The actual session has not been tested. Codex installation, Claude and Copilot
-live adapters remain unimplemented.
+Two Codex scenarios have been exercised in local fixtures; project-local
+configuration was untrusted, so hook behavior remains unknown. Codex
+installation, Claude and Copilot live adapters remain unimplemented.
 
 Results contain unredacted logs and are private. The disclosure helper flags
 some common secrets and local paths; an empty warning list cannot prove that

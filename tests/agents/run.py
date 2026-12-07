@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Evidence helpers and command-line entry point for scope #53.
 
-Live execution is deliberately unavailable until its isolation and trust
-requirements can be enforced. Nothing in this module starts an agent.
+The Codex adapter can run two scenarios after explicit billing approval.
+Other live adapters remain unavailable until their isolation and trust
+requirements can be enforced.
 """
 
 import argparse
